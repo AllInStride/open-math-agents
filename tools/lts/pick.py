@@ -61,8 +61,12 @@ def solved_index(max_age=1800):
     if not os.path.exists(path) or time.time() - os.path.getmtime(path) > max_age:
         subprocess.run(["curl", "-sf", "--max-time", "120", "-o", path, f"{SITE}/api/solved"], check=True)
     rows = json.load(open(path))["solved"]
+    # Recent window: prices and crowding move fast (OEIS fell from 38 to 3 points per result by 2026-12-30).
+    days = float(os.environ.get("LTS_PRIOR_DAYS", "2"))
+    cutoff = time.strftime("%Y-%m-%dT%H:%M", time.gmtime(time.time() - days * 86400))
+    recent = [r for r in rows if (r.get("created_at") or "") >= cutoff] or rows
     fam_pts = collections.defaultdict(list)
-    for r in rows:
+    for r in recent:
         fam_pts[family(r["problem_id"])].append(r.get("points") or 0)
     prior = {f: sum(v) / len(v) for f, v in fam_pts.items() if v}
     return {r["problem_id"] for r in rows}, prior
